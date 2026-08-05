@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Deploy the ADK GitHub branch notifier to Google Cloud Run.
+# Deploy GitHub Branch Notifier to Google Cloud Run.
+# Default service name matches the live Cloud Run service (keeps webhook URL stable).
 set -euo pipefail
 
 SERVICE_NAME="${SERVICE_NAME:-adk-github-slack-agent}"

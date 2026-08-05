@@ -1,4 +1,4 @@
-# ADK GitHub Branch Notifier
+# GitHub Branch Notifier
 
 Google ADK agent deployed to **Google Cloud Run**. It listens for GitHub `create` webhook events and posts a Slack notification whenever a new branch is created.
 
@@ -20,8 +20,8 @@ Slack Incoming Webhook → channel
 ## Project layout
 
 ```
-adk-agent-poc/
-├── github_branch_agent/
+github-branch-notifier/
+├── github_branch_notifier/
 │   ├── __init__.py
 │   └── agent.py          # ADK root_agent + Slack tool
 ├── main.py               # FastAPI webhook service
@@ -32,6 +32,14 @@ adk-agent-poc/
 ├── requirements.txt
 └── .env.example
 ```
+
+## Naming
+
+| Layer | Name | Convention |
+|-------|------|------------|
+| Python package / agent | `github_branch_notifier` | snake_case |
+| Cloud Run service | `adk-github-slack-agent` | kebab-case (live service; keep to preserve webhook URL) |
+| Display name | GitHub Branch Notifier | Title Case |
 
 ## Prerequisites
 
@@ -64,7 +72,7 @@ Health check: `http://localhost:8080/health`
 Optional interactive agent (ADK CLI):
 
 ```powershell
-adk run github_branch_agent
+adk run github_branch_notifier
 ```
 
 ## Tests

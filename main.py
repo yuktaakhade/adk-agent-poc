@@ -10,7 +10,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 
-from github_branch_agent.agent import process_branch_created_event, root_agent
+from github_branch_notifier.agent import process_branch_created_event, root_agent
 from webhook_security import is_branch_create_event, verify_github_signature
 
 load_dotenv()
@@ -19,10 +19,10 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s [%(levelname)s] %(name)s: %(message)s",
 )
-logger = logging.getLogger("github_branch_agent")
+logger = logging.getLogger("github_branch_notifier")
 
 app = FastAPI(
-    title="ADK GitHub Branch Notifier",
+    title="GitHub Branch Notifier",
     description=(
         "Google ADK agent that listens for GitHub create webhooks and posts "
         "Slack notifications when a new branch is created."
@@ -34,7 +34,7 @@ app = FastAPI(
 @app.get("/")
 async def root() -> dict:
     return {
-        "service": "ADK GitHub Branch Notifier",
+        "service": "GitHub Branch Notifier",
         "agent": root_agent.name,
         "status": "running",
         "endpoints": {

@@ -1,4 +1,5 @@
-# Deploy the ADK GitHub branch notifier to Google Cloud Run (Windows PowerShell).
+# Deploy GitHub Branch Notifier to Google Cloud Run (Windows PowerShell).
+# Default service name matches the live Cloud Run service (keeps webhook URL stable).
 param(
     [string]$ServiceName = $(if ($env:SERVICE_NAME) { $env:SERVICE_NAME } else { "adk-github-slack-agent" }),
     [string]$Region = $(if ($env:REGION) { $env:REGION } else { "us-central1" })

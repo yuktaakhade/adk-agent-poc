@@ -6,12 +6,19 @@ import hashlib
 import hmac
 import json
 
+import pytest
 from fastapi.testclient import TestClient
 
 from main import app
 from webhook_security import verify_github_signature
 
 client = TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def clear_webhook_secret(monkeypatch):
+    """Avoid loading the real .env secret into unsigned webhook tests."""
+    monkeypatch.delenv("GITHUB_WEBHOOK_SECRET", raising=False)
 
 
 def _sign(body: bytes, secret: str) -> str:
@@ -29,7 +36,7 @@ def test_root() -> None:
     response = client.get("/")
     assert response.status_code == 200
     data = response.json()
-    assert data["service"] == "ADK GitHub Branch Notifier"
+    assert data["service"] == "GitHub Branch Notifier"
     assert data["agent"] == "github_branch_notifier"
 
 
