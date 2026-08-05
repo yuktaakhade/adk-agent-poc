@@ -1,195 +1,134 @@
-# Google ADK GitHub Branch Webhook Agent
+# ADK GitHub Branch Notifier
 
-An AI Agent built with the **Google Agent Development Kit (ADK)** and deployed to **Google Cloud Run**. It listens for GitHub `create` webhook events and sends real-time notifications to a Slack channel whenever a new branch is created in a GitHub repository.
-
----
-
-## 🌟 Architecture Overview
+Google ADK agent deployed to **Google Cloud Run**. It listens for GitHub `create` webhook events and posts a Slack notification whenever a new branch is created.
 
 ```
-[GitHub Repository] ---> (Branch Created) ---> [GitHub Webhook POST]
-                                                     |
-                                                     v
-                                      [Google Cloud Run (FastAPI)]
-                                                     |
-                                      - HMAC SHA256 Signature Verification
-                                      - Filter 'create' event (ref_type=='branch')
-                                                     |
-                                                     v
-                                       [Google ADK Agent & Tool]
-                                                     |
-                                                     v
-                                      [Slack Incoming Webhook URL]
-                                                     |
-                                                     v
-                                      [Slack Channel Notification 🌿]
+GitHub (create branch)
+        │
+        ▼
+Cloud Run  /webhook/github
+  · verify X-Hub-Signature-256
+  · accept create + ref_type=branch only
+        │
+        ▼
+ADK agent tool: send_slack_notification
+        │
+        ▼
+Slack Incoming Webhook → channel
 ```
 
----
-
-## 🚀 Features
-
-- **Google Agent Development Kit (ADK)**: Core agent logic using `google-adk` tools and prompts.
-- **GitHub Webhook Security**: HMAC SHA-256 signature verification (`X-Hub-Signature-256`) to ensure incoming requests come from GitHub.
-- **Targeted Event Filtering**: Filters for `create` events where `ref_type == 'branch'`. Ignores tag creation, ping, and non-branch events.
-- **Rich Slack Block Kit Formatting**: Sends interactive cards displaying Repository, Branch Name, Author (`@user`), and a button link to view the branch on GitHub.
-- **Cloud Run Native**: Exposes port `8080` with `/health` and `/` endpoints ready for serverless autoscaling on Google Cloud Run.
-
----
-
-## 🛠 Project Structure
+## Project layout
 
 ```
 adk-agent-poc/
-├── app/
+├── github_branch_agent/
 │   ├── __init__.py
-│   ├── agent.py            # Google ADK Agent & Slack Tool definition
-│   ├── github_webhook.py   # Signature validation & event parser
-│   └── main.py             # FastAPI Web Application & endpoints
+│   └── agent.py          # ADK root_agent + Slack tool
+├── main.py               # FastAPI webhook service
+├── webhook_security.py   # HMAC + event filtering
 ├── tests/
-│   ├── __init__.py
-│   └── test_app.py         # Pytest test suite for webhooks & tools
-├── Dockerfile              # Multi-stage Python container
-├── .dockerignore
-├── requirements.txt        # Dependencies
-├── deploy.sh               # Cloud Run deployment script
-├── .env.example            # Environment variable template
-└── README.md               # Documentation
+├── Dockerfile
+├── deploy.sh / deploy.ps1
+├── requirements.txt
+└── .env.example
 ```
 
----
+## Prerequisites
 
-## ⚙️ Prerequisites
+- Python 3.10+
+- Google Cloud project with Cloud Run and Cloud Build enabled
+- `gcloud` CLI authenticated (`gcloud auth login`)
+- Slack Incoming Webhook URL
+- GitHub repo admin access (to register the webhook)
+- Optional: `GOOGLE_API_KEY` for interactive ADK agent runs (`adk run`)
 
-1. **Python 3.10+**
-2. **Google Cloud SDK (`gcloud`)** signed in with a GCP project enabled for Cloud Run and Cloud Build.
-3. **Slack Webhook URL** created in your Slack workspace (Incoming Webhooks app).
-4. **GitHub Repository** with admin access to set up webhooks.
+## Local setup
 
----
-
-## 💻 Local Setup & Development
-
-### 1. Clone & Setup Virtual Environment
-
-```bash
-git clone <your-repo-url>
-cd adk-agent-poc
-
+```powershell
 python -m venv .venv
-# On Windows PowerShell:
-.venv\Scripts\Activate.ps1
-# On macOS/Linux:
-source .venv/bin/activate
-
+.\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
+Copy-Item .env.example .env
 ```
 
-### 2. Configure Environment Variables
+Edit `.env` with your Slack webhook URL and GitHub webhook secret.
 
-Copy `.env.example` to `.env`:
+Start the server:
+
+```powershell
+uvicorn main:app --reload --port 8080
+```
+
+Health check: `http://localhost:8080/health`
+
+Optional interactive agent (ADK CLI):
+
+```powershell
+adk run github_branch_agent
+```
+
+## Tests
+
+```powershell
+pytest tests/ -q
+```
+
+## Deploy to Cloud Run
+
+### PowerShell
+
+```powershell
+$env:SLACK_WEBHOOK_URL = "https://hooks.slack.com/services/YOUR/SLACK/WEBHOOK"
+$env:GITHUB_WEBHOOK_SECRET = "your-strong-secret"
+$env:GOOGLE_CLOUD_PROJECT = "your-gcp-project-id"
+# optional:
+# $env:GOOGLE_API_KEY = "your-key"
+# $env:REGION = "us-central1"
+
+.\deploy.ps1
+```
+
+### Bash / Cloud Shell
 
 ```bash
-cp .env.example .env
-```
-
-Update your `.env` file:
-```env
-SLACK_WEBHOOK_URL=https://hooks.slack.com/services/YOUR/SLACK/WEBHOOK
-GITHUB_WEBHOOK_SECRET=your_secret_key_here
-GEMINI_API_KEY=your_gemini_api_key
-PORT=8080
-```
-
-### 3. Run the Local Development Server
-
-```bash
-uvicorn app.main:app --reload --port 8080
-```
-
-Visit `http://localhost:8080/health` to verify the service is running.
-
----
-
-## 🧪 Running Tests
-
-Execute the automated `pytest` test suite:
-
-```bash
-pytest tests/
-```
-
-Tests cover:
-- Health check endpoints (`/health` & `/`)
-- GitHub `ping` event handling
-- Ignoring non-branch create events (e.g. `tag` creation)
-- Validating branch creation webhook payload processing
-- HMAC SHA-256 signature verification
-
----
-
-## ☁️ Deploying to Google Cloud Run
-
-### Option 1: Using `deploy.sh` Script
-
-```bash
-# Set your environment variables
 export SLACK_WEBHOOK_URL="https://hooks.slack.com/services/YOUR/SLACK/WEBHOOK"
-export GITHUB_WEBHOOK_SECRET="your_secret_key"
-export REGION="us-central1"
-
+export GITHUB_WEBHOOK_SECRET="your-strong-secret"
+export GOOGLE_CLOUD_PROJECT="your-gcp-project-id"
 chmod +x deploy.sh
 ./deploy.sh
 ```
 
-### Option 2: Using `gcloud` CLI directly
+Or deploy directly:
 
 ```bash
 gcloud run deploy adk-github-slack-agent \
   --source . \
   --region us-central1 \
   --allow-unauthenticated \
-  --set-env-vars "SLACK_WEBHOOK_URL=https://hooks.slack.com/services/YOUR/SLACK/WEBHOOK,GITHUB_WEBHOOK_SECRET=your_secret_key"
+  --set-env-vars "SLACK_WEBHOOK_URL=...,GITHUB_WEBHOOK_SECRET=..."
 ```
 
-After deployment, `gcloud` will output the Cloud Run Service URL, e.g.:
-`https://adk-github-slack-agent-xyz-uc.a.run.app`
+After deploy, use:
 
-Your GitHub Webhook URL will be:
-`https://adk-github-slack-agent-xyz-uc.a.run.app/webhook/github`
+`https://<CLOUD-RUN-URL>/webhook/github`
 
----
+## Configure the GitHub webhook
 
-## 🔗 GitHub Webhook Configuration
-
-1. Go to your GitHub Repository -> **Settings** -> **Webhooks** -> **Add webhook**.
-2. **Payload URL**: `https://<YOUR-CLOUD-RUN-URL>/webhook/github`
+1. Repository → **Settings** → **Webhooks** → **Add webhook**
+2. **Payload URL**: `https://<CLOUD-RUN-URL>/webhook/github`
 3. **Content type**: `application/json`
-4. **Secret**: Enter the secret configured in `GITHUB_WEBHOOK_SECRET`.
-5. **Which events would you like to trigger this webhook?**:
-   - Select **Let me select individual events**.
-   - Check **Branch or tag creation** (`create`).
-6. Click **Add webhook**.
+4. **Secret**: same value as `GITHUB_WEBHOOK_SECRET`
+5. Events: **Let me select individual events** → enable **Branch or tag creation**
+6. Save
 
----
+GitHub will send a `ping` (acknowledged) and later `create` events. Only `ref_type=branch` triggers Slack.
 
-## 💬 Sample Slack Notification
+## Environment variables
 
-When a developer creates a new branch `feature/new-login-flow` in `octocat/hello-world`:
-
-```
-🌿 New Branch Created in GitHub
--------------------------------------------
-Repository:    octocat/hello-world
-Branch Name:   feature/new-login-flow
-Created By:    @octocat
-Event Type:    create (branch)
--------------------------------------------
-[ View Branch on GitHub ↗ ]
-```
-
----
-
-## 📄 License
-
-MIT License.
+| Variable | Required | Purpose |
+|----------|----------|---------|
+| `SLACK_WEBHOOK_URL` | Yes (prod) | Slack Incoming Webhook |
+| `GITHUB_WEBHOOK_SECRET` | Yes (prod) | HMAC signature verification |
+| `GOOGLE_API_KEY` | Optional | Gemini for interactive ADK runs |
+| `GEMINI_MODEL` | Optional | Defaults to `gemini-2.5-flash` |
+| `PORT` | Optional | Defaults to `8080` (Cloud Run sets this) |
