@@ -1,10 +1,8 @@
-# GitHub Branch Notifier
+﻿# GitHub Branch Notifier
 
-Google ADK agent on **Cloud Run**. Listens for GitHub `create` webhook events and posts a Slack notification when a new branch is created.
+Google ADK agent on **Cloud Run**. It listens for GitHub `create` events and sends Slack notifications for new branches.
 
-```
-GitHub (create branch) → Cloud Run /webhook/github → Slack
-```
+For full POC details and configuration, see `docs/POC_GUIDE.md`.
 
 ## Project layout
 
@@ -12,14 +10,14 @@ GitHub (create branch) → Cloud Run /webhook/github → Slack
 github-branch-notifier/
 ├── github_branch_notifier/   # ADK agent + Slack tool
 ├── main.py                   # FastAPI webhook service
-├── webhook_security.py       # HMAC + event filtering
-├── tests/
+├── webhook_security.py       # HMAC validation + event filtering
 ├── Dockerfile
 ├── requirements.txt
-└── .env.example
+├── .env.example
+└── README.md
 ```
 
-## Local setup
+## Local run
 
 ```powershell
 python -m venv .venv
@@ -29,13 +27,7 @@ Copy-Item .env.example .env
 uvicorn main:app --reload --port 8080
 ```
 
-## Tests
-
-```powershell
-pytest tests/ -q
-```
-
-## Deploy to Cloud Run
+## Deploy (manual)
 
 ```bash
 gcloud run deploy github-branch-notifier \
@@ -45,22 +37,11 @@ gcloud run deploy github-branch-notifier \
   --set-env-vars "SLACK_WEBHOOK_URL=...,GITHUB_WEBHOOK_SECRET=...,GEMINI_MODEL=gemini-2.5-flash"
 ```
 
-Webhook URL: `https://<CLOUD-RUN-URL>/webhook/github`
+## Required env vars
 
-## GitHub webhook
+- `SLACK_WEBHOOK_URL`
+- `GITHUB_WEBHOOK_SECRET` (optional in this code path, but recommended for security)
 
-1. **Settings** → **Webhooks** → **Add webhook**
-2. Payload URL: Cloud Run URL + `/webhook/github`
-3. Secret: same as `GITHUB_WEBHOOK_SECRET`
-4. Events: **Branch or tag creation**
+## Webhook endpoint
 
-Only `ref_type=branch` triggers Slack.
-
-## Environment variables
-
-| Variable | Required | Purpose |
-|----------|----------|---------|
-| `SLACK_WEBHOOK_URL` | Yes | Slack Incoming Webhook |
-| `GITHUB_WEBHOOK_SECRET` | Yes | HMAC signature verification |
-| `GEMINI_MODEL` | Optional | Defaults to `gemini-2.5-flash` |
-| `GOOGLE_API_KEY` | Optional | For `adk run` locally |
+`https://<CLOUD-RUN-URL>/webhook/github`
