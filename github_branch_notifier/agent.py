@@ -7,7 +7,10 @@ import os
 from typing import Any, Optional
 
 import httpx
+import asyncio
 from google.adk.agents import Agent
+
+from db.slack_storage import insert_slack_notification, init_slack_notifications_table
 
 logger = logging.getLogger(__name__)
 
@@ -94,6 +97,33 @@ async def send_slack_notification(
         logger.info(
             "Sent Slack notification for %s@%s", repository, branch_name
         )
+
+        # Persist what we sent to Slack (only on successful delivery).
+        slack_text = payload.get("text", "")
+        if (
+            os.environ.get("DB_USER")
+            and os.environ.get("DB_PASSWORD")
+            and os.environ.get("DB_NAME")
+            and (os.environ.get("DB_HOST") or os.environ.get("DB_INSTANCE_CONNECTION_NAME"))
+        ):
+            try:
+                await asyncio.to_thread(
+                    insert_slack_notification,
+                    repo=repository,
+                    branch=branch_name,
+                    creator=created_by,
+                    message=slack_text,
+                    status="success",
+                )
+            except Exception:  # noqa: BLE001
+                logger.exception(
+                    "Failed to persist Slack notification to Cloud SQL"
+                )
+        else:
+            logger.info(
+                "Cloud SQL not configured; skipping Slack persistence."
+            )
+
         return {
             "status": "success",
             "message": f"Notification sent for branch '{branch_name}'.",

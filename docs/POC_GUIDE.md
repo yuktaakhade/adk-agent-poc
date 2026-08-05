@@ -94,3 +94,50 @@ gcloud run deploy github-branch-notifier \
 
 - Current code allows missing `GITHUB_WEBHOOK_SECRET` (dev-friendly, less secure).
 - For production, keep secret non-empty and matching in both GitHub + Cloud Run.
+
+---
+
+## Next step: Store Slack notification fields in Cloud SQL (MySQL)
+
+Goal: whenever Slack delivery succeeds, persist the data we send to Slack into a MySQL table.
+
+### What gets stored (selected columns)
+
+- `repo`
+- `branch`
+- `creator`
+- `message` (Slack payload `text`)
+- `status` (stored as `success` in this POC since we only save on Slack success)
+- `created_at` (server timestamp)
+
+### How it’s wired in code
+
+- `main.py`
+  - runs `init_slack_notifications_table()` at startup (no-op if DB env vars aren’t set)
+- `github_branch_notifier/agent.py`
+  - after `httpx` posts to Slack successfully (HTTP 200), inserts one row into Cloud SQL
+- `db/slack_storage.py`
+  - creates the table (`CREATE TABLE IF NOT EXISTS`)
+  - inserts rows (`INSERT INTO slack_notifications ...`)
+
+### Cloud Run + Cloud SQL deployment wiring
+
+1. Provision a MySQL Cloud SQL instance and create a DB + user.
+2. Deploy the service with Cloud SQL connectivity:
+
+```bash
+gcloud run deploy github-branch-notifier \
+  --source . \
+  --region us-central1 \
+  --allow-unauthenticated \
+  --add-cloudsql-instances "$DB_INSTANCE_CONNECTION_NAME" \
+  --set-env-vars "SLACK_WEBHOOK_URL=...,DB_INSTANCE_CONNECTION_NAME=...,DB_NAME=...,DB_USER=...,DB_PASSWORD=...,DB_TABLE=slack_notifications,GEMINI_MODEL=gemini-2.5-flash"
+```
+
+3. Set `DB_PASSWORD` via Secret Manager in real deployments (not shown here for brevity).
+
+### Verification
+
+- Trigger a GitHub branch `create` event.
+- Check Cloud Run logs contain `Sent Slack notification ...`
+- Check MySQL table `slack_notifications` has a new row with the expected `repo/branch/creator`.

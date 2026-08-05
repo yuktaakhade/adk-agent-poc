@@ -5,12 +5,14 @@ from __future__ import annotations
 import json
 import logging
 import os
+import asyncio
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Header, HTTPException, Request, status
 from fastapi.responses import JSONResponse
 
 from github_branch_notifier.agent import process_branch_created_event, root_agent
+from db.slack_storage import init_slack_notifications_table
 from webhook_security import is_branch_create_event, verify_github_signature
 
 load_dotenv()
@@ -29,6 +31,15 @@ app = FastAPI(
     ),
     version="1.0.0",
 )
+
+
+@app.on_event("startup")
+async def on_startup() -> None:
+    # Create the table (if DB is configured) so inserts work immediately.
+    try:
+        await asyncio.to_thread(init_slack_notifications_table)
+    except Exception:  # noqa: BLE001
+        logger.exception("Slack table init failed (continuing).")
 
 
 @app.get("/")

@@ -42,6 +42,32 @@ gcloud run deploy github-branch-notifier \
 - `SLACK_WEBHOOK_URL`
 - `GITHUB_WEBHOOK_SECRET` (optional in this code path, but recommended for security)
 
+## Cloud SQL persistence (MySQL)
+
+When Slack delivery succeeds, we store these fields in a MySQL table:
+
+- `repo`, `branch`, `creator`
+- `message` (Slack payload `text`)
+- `status` (`success`)
+- `created_at` (server timestamp)
+
+Required env vars for Cloud Run:
+
+- `DB_INSTANCE_CONNECTION_NAME`
+- `DB_NAME`, `DB_USER`, `DB_PASSWORD`
+- `DB_TABLE` (optional; default `slack_notifications`)
+
+Deploy with Cloud SQL connection:
+
+```bash
+gcloud run deploy github-branch-notifier \
+  --source . \
+  --region us-central1 \
+  --allow-unauthenticated \
+  --add-cloudsql-instances "$DB_INSTANCE_CONNECTION_NAME" \
+  --set-env-vars "SLACK_WEBHOOK_URL=...,GITHUB_WEBHOOK_SECRET=...,DB_INSTANCE_CONNECTION_NAME=...,DB_NAME=...,DB_USER=...,DB_PASSWORD=...,DB_TABLE=slack_notifications,GEMINI_MODEL=gemini-2.5-flash"
+```
+
 ## Webhook endpoint
 
 `https://<CLOUD-RUN-URL>/webhook/github`
